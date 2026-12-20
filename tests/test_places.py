@@ -104,3 +104,51 @@ def test_create_place_length_limits_match_the_columns(client, field):
 def test_create_place_rejects_unknown_fields(client, db, extra):
     assert client.post("/places", json=NEW_PLACE | extra).status_code == 422
     assert count_places(db) == 0
+
+
+@pytest.mark.parametrize("field", list(NEW_PLACE))
+def test_update_place_changes_only_what_was_sent(client, place, field):
+    before = client.get(f"/places/{place.id}").json()
+
+    response = client.patch(f"/places/{place.id}", json={field: "  Changed  "})
+
+    assert response.status_code == 200
+    assert response.json() == before | {field: "Changed"}
+    # It was saved, not just returned.
+    assert client.get(f"/places/{place.id}").json() == before | {field: "Changed"}
+
+
+def test_update_place_with_nothing_to_change(client, place):
+    before = client.get(f"/places/{place.id}").json()
+
+    response = client.patch(f"/places/{place.id}", json={})
+
+    assert response.status_code == 200
+    assert response.json() == before
+
+
+# Leaving a field out keeps it. Sending null would remove it, and every field is required.
+@pytest.mark.parametrize("change", [{"name": None}, {"name": " "}, {"id": 5}, {"created_by": 1}])
+def test_update_place_rejects_bad_changes(client, place, change):
+    before = client.get(f"/places/{place.id}").json()
+
+    response = client.patch(f"/places/{place.id}", json={"city": "Elsewhere"} | change)
+
+    assert response.status_code == 422
+    # The valid part of the request wasn't saved either.
+    assert client.get(f"/places/{place.id}").json() == before
+
+
+def test_update_missing_place(client, place):
+    response = client.patch(f"/places/{place.id + 1}", json={"name": "New Name"})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Place not found"}
+
+
+def test_update_place_leaves_other_places_alone(client, place):
+    other = client.post("/places", json=NEW_PLACE).json()
+
+    client.patch(f"/places/{place.id}", json={"name": "New Name"})
+
+    assert client.get(f"/places/{other['id']}").json() == other

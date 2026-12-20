@@ -20,15 +20,33 @@ def line(max_length: int) -> StringConstraints:
     )
 
 
+# The limits match the columns in app/models.py. A test checks that they still do.
+Name = Annotated[str, line(200)]
+Address = Annotated[str, line(300)]
+City = Annotated[str, line(100)]
+Category = Annotated[str, line(50)]
+
+
 class PlaceCreate(BaseModel):
     # Reject unknown fields, so a misspelled one is an error instead of being ignored.
     model_config = ConfigDict(extra="forbid")
 
-    # The limits match the columns in app/models.py. A test checks that they still do.
-    name: Annotated[str, line(200)]
-    address: Annotated[str, line(300)]
-    city: Annotated[str, line(100)]
-    category: Annotated[str, line(50)]
+    name: Name
+    address: Address
+    city: City
+    category: Category
+
+
+class PlaceUpdate(BaseModel):
+    """Changes to a place. Fields that are left out stay as they are."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # None only means "not sent". The types don't allow it, so sending null is an error.
+    name: Name = None
+    address: Address = None
+    city: City = None
+    category: Category = None
 
 
 class PlaceOut(BaseModel):

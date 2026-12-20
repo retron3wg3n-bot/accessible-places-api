@@ -9,6 +9,7 @@ entrances, braille signs and working elevators.
 | --- | --- |
 | `POST /places` | Add a place (no login needed yet, so not ready to deploy) |
 | `GET /places/{id}` | Get one place |
+| `PATCH /places/{id}` | Change some of its details (no login needed yet either) |
 | `GET /health` | Check that the app can reach its database |
 
 ## Run it
