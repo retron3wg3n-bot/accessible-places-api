@@ -1,7 +1,9 @@
 """Database connection."""
 
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,3 +20,7 @@ def get_db() -> Iterator[Session]:
     """Give each request its own session, and always close it."""
     with SessionLocal() as session:
         yield session
+
+
+# Endpoints ask for a session by giving a parameter this type.
+DbSession = Annotated[Session, Depends(get_db)]

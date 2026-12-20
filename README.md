@@ -3,7 +3,12 @@
 A REST API for finding places and reporting their accessibility features, such as step-free
 entrances, braille signs and working elevators.
 
-**Status:** early development. Only `GET /health` exists so far.
+**Status:** early development. What works so far:
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /places/{id}` | Get one place |
+| `GET /health` | Check that the app can reach its database |
 
 ## Run it
 

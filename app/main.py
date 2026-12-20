@@ -1,22 +1,22 @@
 """The API's entry point."""
 
 import logging
-from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.db import DbSession
+from app.places import router as places_router
 
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Accessible Places API", version="0.1.0")
+app.include_router(places_router)
 
 
 @app.get("/health")
-def health(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
+def health(db: DbSession) -> dict[str, str]:
     """Report whether the app can reach its database. Returns 503 if it can't."""
     try:
         db.execute(text("SELECT 1"))
