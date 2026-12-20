@@ -1,4 +1,4 @@
-"""Tests for /health. The first needs PostgreSQL running: docker compose up -d db"""
+"""Tests for /, /live and /health. The first needs PostgreSQL running: docker compose up -d db"""
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -44,3 +44,13 @@ def test_live_does_not_use_the_database():
         app.dependency_overrides.clear()
 
     assert response.status_code == 200
+
+
+def test_home_page_leads_to_the_documentation():
+    client = TestClient(app)
+
+    response = client.get("/", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+    assert client.get("/").status_code == 200
