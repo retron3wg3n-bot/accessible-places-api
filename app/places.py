@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Path, Response
 
 from app.db import DbSession
 from app.models import Place
-from app.schemas import PlaceCreate, PlaceOut
+from app.schemas import PlaceCreate, PlaceOut, PlaceUpdate
 
 router = APIRouter(prefix="/places", tags=["places"])
 
@@ -38,4 +38,20 @@ def create_place(body: PlaceCreate, db: DbSession, response: Response) -> Place:
     db.add(place)
     db.commit()
     response.headers["Location"] = f"/places/{place.id}"
+    return place
+
+
+@router.patch(
+    "/{place_id}",
+    response_model=PlaceOut,
+    responses={404: {"description": "Place not found"}},
+)
+def update_place(place_id: PlaceId, body: PlaceUpdate, db: DbSession) -> Place:
+    """Change some of a place's details."""
+    # TODO: only let the user who added a place change it. Don't deploy before then.
+    place = get_place(place_id, db)
+    # exclude_unset leaves out the fields that weren't sent.
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(place, field, value)
+    db.commit()
     return place
