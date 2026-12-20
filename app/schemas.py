@@ -29,6 +29,7 @@ Name = Annotated[str, line(200)]
 Address = Annotated[str, line(300)]
 City = Annotated[str, line(100)]
 Category = Annotated[str, line(50)]
+FeatureCode = Annotated[str, StringConstraints(max_length=50, pattern=r"^[a-z0-9_]+$")]
 
 
 class PlaceCreate(BaseModel):
@@ -92,6 +93,11 @@ class PlaceQuery(BaseModel):
 
     city: City = Field(default=None, description="Upper and lower case don't matter")
     category: Category = Field(default=None, description="Upper and lower case don't matter")
+    feature: FeatureCode = Field(
+        default=None,
+        description="A feature's code, such as `elevator`. Lists places where more people reported "
+        "`yes` than `no` and `broken` combined, however old the reports are.",
+    )
     limit: int = Field(default=20, ge=1, le=100, description="Places per page")
     after: int = Field(
         default=0, ge=0, le=MAX_ID, description="To get the next page, send `next_after` here"

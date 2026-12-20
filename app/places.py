@@ -3,7 +3,8 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response
-from sqlalchemy import and_, func, select
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy import ColumnElement, and_, func, select
 
 from app.auth import CurrentUser
 from app.db import DbSession
@@ -61,6 +62,25 @@ def describe_place(place: Place, db: DbSession) -> PlaceOut:
     return PlaceOut(**basics.model_dump(), features=summarize_features(place.id, db))
 
 
+def has_feature(code: str, db: DbSession) -> ColumnElement[bool]:
+    """A condition for places where "yes" reports outnumber "no" and "broken" ones combined."""
+    feature_id = db.scalar(select(Feature.id).where(Feature.code == code))
+    if feature_id is None:
+        # An empty list would wrongly suggest that no place has it.
+        raise RequestValidationError(
+            [{"type": "unknown_feature", "loc": ("query", "feature"), "msg": "Unknown feature"}]
+        )
+    yes = func.count().filter(Report.status == "yes")
+    # Counted for one place at a time, so the database can stop once the page is full. Grouping all
+    # the reports first gives the same places, but was about 20 times slower for common features.
+    return (
+        select(yes > func.count() - yes)
+        .where(Report.feature_id == feature_id, Report.place_id == Place.id)
+        .correlate(Place)
+        .scalar_subquery()
+    )
+
+
 @router.get("")
 def list_places(query: Annotated[PlaceQuery, Query()], db: DbSession) -> PlacePage:
     """List places, oldest first, a page at a time."""
@@ -71,6 +91,8 @@ def list_places(query: Annotated[PlaceQuery, Query()], db: DbSession) -> PlacePa
         statement = statement.where(func.lower(Place.city) == func.lower(query.city))
     if query.category is not None:
         statement = statement.where(func.lower(Place.category) == func.lower(query.category))
+    if query.feature is not None:
+        statement = statement.where(has_feature(query.feature, db))
 
     # Ask for one more than needed. If it's there, so is another page.
     places = db.scalars(statement.limit(query.limit + 1)).all()
