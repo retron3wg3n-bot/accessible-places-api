@@ -16,6 +16,12 @@ docker compose up --build
 - Health check: http://localhost:8000/health
 - API documentation: http://localhost:8000/docs
 
+In another terminal, add the features and some made-up places:
+
+```bash
+docker compose exec api python -m app.seed --samples
+```
+
 Stop it with Ctrl+C. The database is kept between runs; `docker compose down -v` deletes it.
 
 ## Change the database
