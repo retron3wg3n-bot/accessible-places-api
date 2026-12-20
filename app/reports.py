@@ -24,7 +24,9 @@ def send_report(
     place_id: PlaceId, feature: FeatureCode, body: ReportIn, user: CurrentUser, db: DbSession
 ) -> ReportOut:
     """Say whether a place has a feature. Sending it again replaces your earlier report."""
-    find_place(place_id, db)  # Replies with a 404 if there's no such place.
+    # Replies with a 404 if there's no such place. This lock stops the place from being deleted
+    # before the report is saved, but lets other people report on it at the same time.
+    find_place(place_id, db, lock={"read": True, "key_share": True})
     feature_id = db.scalar(select(Feature.id).where(Feature.code == feature))
     if feature_id is None:
         raise HTTPException(status_code=404, detail="Feature not found")
