@@ -9,9 +9,9 @@ entrances, braille signs and working elevators.
 | --- | --- |
 | `POST /auth/register` | Create an account |
 | `POST /auth/login` | Get a token that lasts 30 minutes |
-| `POST /places` | Add a place (no login needed yet, so not ready to deploy) |
+| `POST /places` | Add a place (needs a login) |
 | `GET /places/{id}` | Get one place |
-| `PATCH /places/{id}` | Change some of its details (no login needed yet either) |
+| `PATCH /places/{id}` | Change some of its details (only the user who added it) |
 | `GET /health` | Check that the app can reach its database |
 
 ## Run it

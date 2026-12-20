@@ -1,6 +1,9 @@
-"""Endpoints for accounts."""
+"""Endpoints for accounts, and the check that a user is logged in."""
 
-from fastapi import APIRouter, HTTPException, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -8,9 +11,36 @@ from app.config import settings
 from app.db import DbSession
 from app.models import User
 from app.schemas import LoginIn, TokenOut, UserCreate, UserOut
-from app.security import DUMMY_HASH, create_access_token, hash_password, verify_password
+from app.security import (
+    DUMMY_HASH,
+    create_access_token,
+    hash_password,
+    read_access_token,
+    verify_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# auto_error=False, so that a missing token gets the same reply as a bad one.
+bearer = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], db: DbSession
+) -> User:
+    """The logged-in user. Replies with a 401 if there isn't one."""
+    user_id = read_access_token(credentials.credentials) if credentials else None
+    # Look the user up each time, because the account may have been deleted since they logged in.
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(
+            status_code=401, detail="Not logged in", headers={"WWW-Authenticate": "Bearer"}
+        )
+    return user
+
+
+# Endpoints that need a login ask for the user by giving a parameter this type.
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.post(
