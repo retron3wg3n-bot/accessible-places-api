@@ -70,6 +70,21 @@ class UserCreate(BaseModel):
     password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
 
 
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    # No minimum: a short password is just a wrong one.
+    password: Annotated[SecretStr, Field(max_length=128)]
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    # In seconds.
+    expires_in: int
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

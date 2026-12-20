@@ -4,7 +4,11 @@ The tests use their own database, so they never touch the data you develop with.
 created by the migrations, not from the models, so every test run checks the migrations too.
 """
 
+import os
 from pathlib import Path
+
+# Set before the app is imported, because it won't start without a key. For tests only.
+os.environ["JWT_SECRET"] = "test-key-" + "0" * 32
 
 import pytest
 from alembic import command

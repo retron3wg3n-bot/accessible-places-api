@@ -25,6 +25,8 @@ jobs:
           --health-interval 2s --health-timeout 3s --health-retries 15
     env:
       DATABASE_URL: postgresql+psycopg://places:places@localhost:5432/places
+      # Only for this job's throwaway database.
+      JWT_SECRET: ci-only-00000000000000000000000000000000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
