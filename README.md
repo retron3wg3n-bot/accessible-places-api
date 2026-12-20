@@ -7,6 +7,7 @@ entrances, braille signs and working elevators.
 
 | Method and path | Purpose |
 | --- | --- |
+| `POST /auth/register` | Create an account |
 | `POST /places` | Add a place (no login needed yet, so not ready to deploy) |
 | `GET /places/{id}` | Get one place |
 | `PATCH /places/{id}` | Change some of its details (no login needed yet either) |
