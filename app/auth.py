@@ -1,14 +1,16 @@
 """Endpoints for accounts, and the check that a user is logged in."""
 
+from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.db import DbSession
+from app.limits import client_key, count_attempt, uncount_attempt
 from app.models import User
 from app.schemas import LoginIn, TokenOut, UserCreate, UserOut
 from app.security import (
@@ -47,10 +49,14 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
     "/register",
     response_model=UserOut,
     status_code=201,
-    responses={409: {"description": "Email already registered"}},
+    responses={
+        409: {"description": "Email already registered"},
+        429: {"description": "Too many attempts"},
+    },
 )
-def register(body: UserCreate, db: DbSession) -> User:
-    """Create an account."""
+def register(body: UserCreate, request: Request, db: DbSession) -> User:
+    """Create an account. Limited to 5 attempts an hour from one address."""
+    count_attempt(client_key("register", request), 5, timedelta(hours=1), db)
     user = User(email=body.email, password_hash=hash_password(body.password.get_secret_value()))
     db.add(user)
     try:
@@ -65,9 +71,24 @@ def register(body: UserCreate, db: DbSession) -> User:
     return user
 
 
-@router.post("/login", responses={401: {"description": "Incorrect email or password"}})
-def login(body: LoginIn, db: DbSession, response: Response) -> TokenOut:
-    """Exchange an email and password for a token."""
+@router.post(
+    "/login",
+    responses={
+        401: {"description": "Incorrect email or password"},
+        429: {"description": "Too many attempts"},
+    },
+)
+def login(body: LoginIn, request: Request, db: DbSession, response: Response) -> TokenOut:
+    """Exchange an email and password for a token.
+
+    Limited to 10 attempts a minute from one address, and 10 failures in 15 minutes for one email.
+    """
+    count_attempt(client_key("login", request), 10, timedelta(minutes=1), db)
+    # This stops many addresses from guessing one person's password. It also lets someone block
+    # another person's logins by failing on purpose, so the window is short.
+    email_key = f"login:email:{body.email.lower()}"
+    count_attempt(email_key, 10, timedelta(minutes=15), db)
+
     user = db.scalar(select(User).where(func.lower(User.email) == func.lower(body.email)))
     # Always check a hash. Otherwise unknown emails would get a faster reply, and the time alone
     # would show who has an account.
@@ -79,6 +100,7 @@ def login(body: LoginIn, db: DbSession, response: Response) -> TokenOut:
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    uncount_attempt(email_key, db)
     # Browsers and proxies mustn't keep a copy of the token.
     response.headers["Cache-Control"] = "no-store"
     return TokenOut(

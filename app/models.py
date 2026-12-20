@@ -93,3 +93,14 @@ class Report(Base):
         UniqueConstraint("place_id", "feature_id", "user_id", name="uq_reports_place_feature_user"),
         CheckConstraint("status IN ('yes', 'no', 'broken')", name="status_valid"),
     )
+
+
+class RateLimit(Base):
+    """How many times something has been tried in the current time window. See app/limits.py."""
+
+    __tablename__ = "rate_limits"
+
+    # A SHA-256 hash of what is being limited, such as logins from one address.
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    attempts: Mapped[int]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

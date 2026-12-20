@@ -16,6 +16,9 @@ entrances, braille signs and working elevators.
 | `PUT /places/{id}/reports/{feature}` | Say whether a place has a feature: `yes`, `no` or `broken` (needs a login) |
 | `GET /health` | Check that the app can reach its database |
 
+Too many attempts to log in or register get a 429, with a `Retry-After` header saying how many
+seconds to wait.
+
 ## Run it
 
 You need Docker. First, create a private key for signing login tokens:
@@ -40,6 +43,13 @@ docker compose exec api python -m app.seed --samples
 ```
 
 Stop it with Ctrl+C. The database is kept between runs; `docker compose down -v` deletes it.
+
+## Behind a proxy
+
+The limits count attempts by IP address. Behind a hosting company's proxy, every request seems to
+come from the proxy, so everyone would share one limit. Set `FORWARDED_ALLOW_IPS` to the proxy's
+address, and uvicorn will use the real one. Don't set it to `*` unless the proxy replaces any
+`X-Forwarded-For` header that callers send, or they could fake their address.
 
 ## Change the database
 
