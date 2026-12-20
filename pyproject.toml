@@ -9,7 +9,9 @@ dependencies = [
     "sqlalchemy>=2.1",
     "alembic>=1.16",
     "psycopg[binary]>=3.3",
+    "pydantic[email]>=2.12",
     "pydantic-settings>=2.16",
+    "argon2-cffi>=25.1",
 ]
 
 [project.optional-dependencies]

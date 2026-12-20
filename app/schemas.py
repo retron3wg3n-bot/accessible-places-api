@@ -4,7 +4,7 @@ until someone chooses to add it here."""
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
 
 def line(max_length: int) -> StringConstraints:
@@ -58,4 +58,21 @@ class PlaceOut(BaseModel):
     address: str
     city: str
     category: str
+    created_at: datetime
+
+
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    # Length matters more than symbols. The upper limit stops huge passwords from tying up the
+    # server. SecretStr keeps the password out of logs and error messages.
+    password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
     created_at: datetime
