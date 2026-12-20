@@ -6,6 +6,8 @@ ENV PYTHONUNBUFFERED=1
 COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir .
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 # Don't run as root.
 RUN useradd --create-home appuser
