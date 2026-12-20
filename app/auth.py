@@ -92,9 +92,12 @@ def login(body: LoginIn, request: Request, db: DbSession, response: Response) ->
     user = db.scalar(select(User).where(func.lower(User.email) == func.lower(body.email)))
     # Always check a hash. Otherwise unknown emails would get a faster reply, and the time alone
     # would show who has an account.
-    password_hash = user.password_hash if user else DUMMY_HASH
+    user_id, password_hash = (user.id, user.password_hash) if user else (None, DUMMY_HASH)
+    # Give the database connection back first. Logins waiting for their turn to hash would
+    # otherwise hold every connection, and stop the whole API.
+    db.commit()
     correct = verify_password(body.password.get_secret_value(), password_hash)
-    if user is None or not correct:
+    if user_id is None or not correct:
         raise HTTPException(
             status_code=401,
             detail="Incorrect email or password",
@@ -104,5 +107,5 @@ def login(body: LoginIn, request: Request, db: DbSession, response: Response) ->
     # Browsers and proxies mustn't keep a copy of the token.
     response.headers["Cache-Control"] = "no-store"
     return TokenOut(
-        access_token=create_access_token(user.id), expires_in=settings.access_token_minutes * 60
+        access_token=create_access_token(user_id), expires_in=settings.access_token_minutes * 60
     )

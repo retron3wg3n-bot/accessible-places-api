@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 
-from app import auth
+from app import auth, security
+from app.config import settings
 from app.limits import client_network
 from app.main import app
 from app.models import RateLimit, User
@@ -143,3 +144,44 @@ def test_expired_rows_are_deleted(client, db):
 )
 def test_client_network(address, network):
     assert client_network(address) == network
+
+
+def send_logins(client, headers):
+    """Eleven logins, one more than an address is allowed. Returns the last status."""
+    for n in range(11):
+        body = {"email": f"user{n}@example.com", "password": "wrong"}
+        response = client.post("/auth/login", json=body, headers=headers(n))
+    return response.status_code
+
+
+def test_address_from_the_proxys_header(client, monkeypatch):
+    monkeypatch.setattr(settings, "client_ip_header", "Fly-Client-IP")
+
+    assert send_logins(client, lambda n: {"Fly-Client-IP": f"192.0.2.{n}"}) == 401
+    assert send_logins(client, lambda n: {"Fly-Client-IP": "192.0.2.99"}) == 429
+
+
+def test_address_header_sent_twice_is_not_trusted(client, monkeypatch):
+    monkeypatch.setattr(settings, "client_ip_header", "Fly-Client-IP")
+
+    def twice(n):
+        return [("Fly-Client-IP", f"192.0.2.{n}"), ("Fly-Client-IP", "198.51.100.1")]
+
+    assert send_logins(client, twice) == 429
+
+
+def test_address_header_is_ignored_unless_configured(client):
+    assert send_logins(client, lambda n: {"Fly-Client-IP": f"192.0.2.{n}"}) == 429
+
+
+def test_login_replies_503_when_too_many_are_hashing(client, ann, monkeypatch):
+    monkeypatch.setattr(security, "HASH_WAIT_SECONDS", 0.01)
+
+    with security._hash_slot(), security._hash_slot():
+        busy = login(client, password=PASSWORD)
+
+    assert busy.status_code == 503
+    assert busy.headers["retry-after"] == "5"
+    # The turns were given back, including after a wrong password.
+    for password, status in (("wrong", 401), ("wrong", 401), (PASSWORD, 200)):
+        assert login(client, password=password).status_code == status

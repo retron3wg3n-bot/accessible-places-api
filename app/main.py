@@ -34,6 +34,16 @@ def validation_error(request: Request, error: RequestValidationError) -> Respons
     return Response(content, status_code=422, media_type="application/json")
 
 
+@app.get("/live")
+def live() -> dict[str, str]:
+    """Report that the app is running, without using the database.
+
+    For the hosting company's frequent checks. Using /health for those would keep a database that
+    sleeps when idle awake all month, and restarting the app wouldn't fix the database anyway.
+    """
+    return {"status": "ok"}
+
+
 @app.get("/health")
 def health(db: DbSession) -> dict[str, str]:
     """Report whether the app can reach its database. Returns 503 if it can't."""

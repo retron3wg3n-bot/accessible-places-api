@@ -1,0 +1,28 @@
+# Settings for Fly.io. Secrets aren't here: see "Deploy it" in the README.
+app = "accessible-places-api"
+primary_region = "iad"   # Virginia. Put the database in the same area.
+
+[env]
+  CLIENT_IP_HEADER = "Fly-Client-IP"
+
+[deploy]
+  release_command = "sh release.sh"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Always on, so that nobody waits for it to start.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/live"   # not /health, which would keep the database awake
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

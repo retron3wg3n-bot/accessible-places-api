@@ -8,6 +8,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import case, delete, extract, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from app.config import settings
 from app.db import DbSession
 from app.models import RateLimit
 
@@ -30,9 +31,13 @@ def client_network(address: str) -> str:
 
 
 def client_key(action: str, request: Request) -> str:
-    # Behind a proxy, this is the proxy's own address unless uvicorn is told to trust it, with
-    # FORWARDED_ALLOW_IPS. Never read X-Forwarded-For here: anyone can put anything in it.
     address = request.client.host if request.client else "unknown"
+    # Behind a proxy, that is the proxy's own address, so it has to say who the visitor is. Two
+    # copies of the header mean that the visitor sent one too, so trust neither.
+    if settings.client_ip_header:
+        values = request.headers.getlist(settings.client_ip_header)
+        if len(values) == 1:
+            address = values[0]
     return f"{action}:ip:{client_network(address)}"
 
 
