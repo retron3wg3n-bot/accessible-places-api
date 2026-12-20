@@ -18,6 +18,18 @@ docker compose up --build
 
 Stop it with Ctrl+C. The database is kept between runs; `docker compose down -v` deletes it.
 
+## Change the database
+
+Edit `app/models.py`, then, with the database running and the virtual environment active:
+
+```bash
+alembic revision --autogenerate -m "Describe the change"
+alembic upgrade head
+```
+
+Read the generated file in `migrations/versions/` before you run it. Autogenerate can miss changes:
+it sees a renamed column as one dropped and one added, which would lose its data.
+
 ## Run the tests
 
 ```bash
@@ -28,6 +40,8 @@ pytest
 ruff check . && ruff format --check .
 ```
 
+The tests create their own database, `places_test`, so your development data is safe.
+
 ## Built with
 
-Python, FastAPI, SQLAlchemy, PostgreSQL, Docker and GitHub Actions.
+Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, Docker and GitHub Actions.

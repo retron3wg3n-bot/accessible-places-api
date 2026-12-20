@@ -18,13 +18,15 @@ services:
 
   api:
     build: .
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Bring the tables up to date, then start.
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     environment:
       DATABASE_URL: postgresql+psycopg://places:places@db:5432/places
     ports:
       - "127.0.0.1:8000:8000"   # this computer only
     volumes:
       - ./app:/code/app:ro      # code changes reload without rebuilding
+      - ./migrations:/code/migrations:ro
     depends_on:
       db:
         condition: service_healthy
