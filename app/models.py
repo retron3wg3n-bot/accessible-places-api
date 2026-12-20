@@ -10,6 +10,7 @@ from sqlalchemy import (
     MetaData,
     String,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -35,6 +36,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254))
     # Only ever a hash. The password itself is never stored.
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Admins can change and delete any place. Only app/admin.py sets this, never the API.
+    is_admin: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # Ann@example.com and ann@example.com are the same account.

@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, and_, func, select
 
 from app.auth import CurrentUser
 from app.db import DbSession
-from app.models import Feature, Place, Report
+from app.models import Feature, Place, Report, User
 from app.schemas import (
     MAX_ID,
     FeatureSummary,
@@ -25,9 +25,12 @@ router = APIRouter(prefix="/places", tags=["places"])
 PlaceId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
-def find_place(place_id: int, db: DbSession) -> Place:
-    """The place with this ID. Replies with a 404 if there isn't one."""
-    place = db.get(Place, place_id)
+def find_place(place_id: int, db: DbSession, lock: bool | dict[str, bool] = False) -> Place:
+    """The place with this ID. Replies with a 404 if there isn't one.
+
+    With a lock, nobody can delete the place until this request has finished with it.
+    """
+    place = db.get(Place, place_id, with_for_update=lock or None)
     if place is None:
         raise HTTPException(status_code=404, detail="Place not found")
     return place
@@ -55,6 +58,15 @@ def summarize_features(place_id: int, db: DbSession) -> list[FeatureSummary]:
         .order_by(Feature.id)
     )
     return [FeatureSummary.model_validate(row) for row in db.execute(query)]
+
+
+def check_can_edit(place: Place, user: User, action: str) -> None:
+    """Replies with a 403 unless the user added this place or is an admin."""
+    # Places with no owner, such as the samples, are left to the admins.
+    if place.created_by != user.id and not user.is_admin:
+        raise HTTPException(
+            status_code=403, detail=f"Only the person who added a place can {action} it"
+        )
 
 
 def describe_place(place: Place, db: DbSession) -> PlaceOut:
@@ -134,15 +146,31 @@ def create_place(
 def update_place(
     place_id: PlaceId, body: PlaceUpdate, user: CurrentUser, db: DbSession
 ) -> PlaceOut:
-    """Change some of a place's details. Only the user who added it can."""
-    place = find_place(place_id, db)
-    # Places with no owner, such as the samples, can't be changed by anyone.
-    if place.created_by != user.id:
-        raise HTTPException(
-            status_code=403, detail="Only the person who added a place can change it"
-        )
+    """Change some of a place's details. Only the user who added it, or an admin, can."""
+    place = find_place(place_id, db, lock=True)
+    check_can_edit(place, user, "change")
     # exclude_unset leaves out the fields that weren't sent.
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(place, field, value)
+    db.flush()
+    # Read it back before letting go of the lock, or it could be deleted in between.
+    result = describe_place(place, db)
     db.commit()
-    return describe_place(place, db)
+    return result
+
+
+@router.delete(
+    "/{place_id}",
+    status_code=204,
+    responses={
+        401: {"description": "Not logged in"},
+        403: {"description": "Not the user who added the place"},
+        404: {"description": "Place not found"},
+    },
+)
+def delete_place(place_id: PlaceId, user: CurrentUser, db: DbSession) -> None:
+    """Delete a place and every report on it. Only the user who added it, or an admin, can."""
+    place = find_place(place_id, db, lock=True)
+    check_can_edit(place, user, "delete")
+    db.delete(place)
+    db.commit()

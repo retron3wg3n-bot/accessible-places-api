@@ -14,7 +14,8 @@ entrances, braille signs and working elevators.
 | `POST /places` | Add a place (needs a login) |
 | `GET /places` | List places, with filters for `city`, `category` and `feature`, a page at a time |
 | `GET /places/{id}` | Get one place, with the number of `yes`, `no` and `broken` reports for each feature |
-| `PATCH /places/{id}` | Change some of its details (only the user who added it) |
+| `PATCH /places/{id}` | Change some of its details (only the user who added it, or an admin) |
+| `DELETE /places/{id}` | Delete a place and its reports (only the user who added it, or an admin) |
 | `PUT /places/{id}/reports/{feature}` | Say whether a place has a feature: `yes`, `no` or `broken` (needs a login) |
 | `GET /health` | Check that the app can reach its database |
 | `GET /live` | Check that the app is running, without using the database |
@@ -71,6 +72,19 @@ keeps running.
 **Visitor addresses:** behind a proxy, every request seems to come from the proxy, so everyone would
 share one rate limit. `CLIENT_IP_HEADER` names the header that holds the real address. Only use one
 that the proxy always replaces, or visitors could fake it.
+
+## Admins
+
+Admins can change and delete any place. They can't be made through the API, only with this command,
+for someone who has already registered:
+
+```bash
+docker compose exec api python -m app.admin grant ann@example.com               # on your computer
+fly ssh console -C "python -m app.admin grant ann@example.com"                  # on Fly.io
+```
+
+Use `revoke` to undo it, which takes effect at once. Emails aren't confirmed, so make sure that the
+account really belongs to the person.
 
 ## Change the database
 
