@@ -20,6 +20,10 @@ def line(max_length: int) -> StringConstraints:
     )
 
 
+# The largest value PostgreSQL's integer type can hold. Without a limit, a bigger number would
+# reach the database and cause a 500 error.
+MAX_ID = 2_147_483_647
+
 # The limits match the columns in app/models.py. A test checks that they still do.
 Name = Annotated[str, line(200)]
 Address = Annotated[str, line(300)]
@@ -66,13 +70,41 @@ class FeatureSummary(BaseModel):
     last_reported_at: datetime | None
 
 
-class PlaceOut(BaseModel):
+class PlaceBasics(BaseModel):
+    """A place as it appears in a list."""
+
+    # Lets Pydantic build this from a Place database object.
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     address: str
     city: str
     category: str
     created_at: datetime
+
+
+class PlaceQuery(BaseModel):
+    """What GET /places accepts after the question mark."""
+
+    # A misspelled filter must be an error. Ignoring it would return every place.
+    model_config = ConfigDict(extra="forbid")
+
+    city: City = Field(default=None, description="Upper and lower case don't matter")
+    category: Category = Field(default=None, description="Upper and lower case don't matter")
+    limit: int = Field(default=20, ge=1, le=100, description="Places per page")
+    after: int = Field(
+        default=0, ge=0, le=MAX_ID, description="To get the next page, send `next_after` here"
+    )
+
+
+class PlacePage(BaseModel):
+    places: list[PlaceBasics]
+    # None means that this is the last page.
+    next_after: int | None
+
+
+class PlaceOut(PlaceBasics):
     # Every feature is listed. All zeros means that nobody has reported on it yet.
     features: list[FeatureSummary]
 

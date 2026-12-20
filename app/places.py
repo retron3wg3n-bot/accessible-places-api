@@ -2,19 +2,24 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from sqlalchemy import and_, func, select
 
 from app.auth import CurrentUser
 from app.db import DbSession
 from app.models import Feature, Place, Report
-from app.schemas import FeatureSummary, PlaceCreate, PlaceOut, PlaceUpdate
+from app.schemas import (
+    MAX_ID,
+    FeatureSummary,
+    PlaceBasics,
+    PlaceCreate,
+    PlaceOut,
+    PlacePage,
+    PlaceQuery,
+    PlaceUpdate,
+)
 
 router = APIRouter(prefix="/places", tags=["places"])
-
-# The largest value PostgreSQL's integer type can hold. Without a limit, a bigger number would
-# reach the database and cause a 500 error.
-MAX_ID = 2_147_483_647
 
 PlaceId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
@@ -52,15 +57,26 @@ def summarize_features(place_id: int, db: DbSession) -> list[FeatureSummary]:
 
 
 def describe_place(place: Place, db: DbSession) -> PlaceOut:
-    return PlaceOut(
-        id=place.id,
-        name=place.name,
-        address=place.address,
-        city=place.city,
-        category=place.category,
-        created_at=place.created_at,
-        features=summarize_features(place.id, db),
-    )
+    basics = PlaceBasics.model_validate(place)
+    return PlaceOut(**basics.model_dump(), features=summarize_features(place.id, db))
+
+
+@router.get("")
+def list_places(query: Annotated[PlaceQuery, Query()], db: DbSession) -> PlacePage:
+    """List places, oldest first, a page at a time."""
+    # Starting after an ID is fast on any page. OFFSET would read and throw away every earlier
+    # row, and would skip or repeat places if some were added or deleted in the meantime.
+    statement = select(Place).where(Place.id > query.after).order_by(Place.id)
+    if query.city is not None:
+        statement = statement.where(func.lower(Place.city) == func.lower(query.city))
+    if query.category is not None:
+        statement = statement.where(func.lower(Place.category) == func.lower(query.category))
+
+    # Ask for one more than needed. If it's there, so is another page.
+    places = db.scalars(statement.limit(query.limit + 1)).all()
+    page = places[: query.limit]
+    has_more = len(places) > query.limit
+    return PlacePage(places=page, next_after=page[-1].id if has_more else None)
 
 
 @router.get("/{place_id}", responses={404: {"description": "Place not found"}})
