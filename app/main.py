@@ -1,8 +1,11 @@
 """The API's entry point."""
 
+import json
 import logging
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -13,6 +16,18 @@ log = logging.getLogger(__name__)
 
 app = FastAPI(title="Accessible Places API", version="0.1.0")
 app.include_router(places_router)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error(request: Request, error: RequestValidationError) -> Response:
+    """Like FastAPI's own 422 response, but without repeating the input.
+
+    The input could be a password, or text that can't be encoded. json.dumps escapes anything
+    unusual that is left, such as in a field name.
+    """
+    details = [{k: v for k, v in item.items() if k != "input"} for item in error.errors()]
+    content = json.dumps({"detail": jsonable_encoder(details)})
+    return Response(content, status_code=422, media_type="application/json")
 
 
 @app.get("/health")

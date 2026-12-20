@@ -7,6 +7,7 @@ entrances, braille signs and working elevators.
 
 | Method and path | Purpose |
 | --- | --- |
+| `POST /places` | Add a place (no login needed yet, so not ready to deploy) |
 | `GET /places/{id}` | Get one place |
 | `GET /health` | Check that the app can reach its database |
 

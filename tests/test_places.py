@@ -1,6 +1,7 @@
 """Tests for /places."""
 
 import pytest
+from sqlalchemy import func, select
 
 from app.models import Place
 
@@ -43,3 +44,63 @@ def test_get_missing_place(client, place):
 @pytest.mark.parametrize("place_id", ["abc", "0", "-1", "2147483648"])
 def test_get_place_rejects_invalid_ids(client, place_id):
     assert client.get(f"/places/{place_id}").status_code == 422
+
+
+NEW_PLACE = {
+    "name": "Sample Museum",
+    "address": "2 Example Street",
+    "city": "Sampleville",
+    "category": "museum",
+}
+
+
+def count_places(db):
+    return db.scalar(select(func.count()).select_from(Place))
+
+
+def test_create_place(client):
+    response = client.post("/places", json=NEW_PLACE)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body.items() >= NEW_PLACE.items()
+    # The Location header says where to find the new place.
+    assert response.headers["location"] == f"/places/{body['id']}"
+    assert client.get(response.headers["location"]).json() == body
+
+
+def test_create_place_trims_spaces(client):
+    response = client.post("/places", json=NEW_PLACE | {"name": "  Sample Museum  "})
+
+    assert response.json()["name"] == "Sample Museum"
+
+
+@pytest.mark.parametrize("field", list(NEW_PLACE))
+@pytest.mark.parametrize("value", [None, "", "   ", 5, "a\x00b", "a\nb"])
+def test_create_place_rejects_bad_values(client, db, field, value):
+    response = client.post("/places", json=NEW_PLACE | {field: value})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", field]
+    assert count_places(db) == 0
+
+
+@pytest.mark.parametrize("field", list(NEW_PLACE))
+def test_create_place_requires_every_field(client, field):
+    body = {key: value for key, value in NEW_PLACE.items() if key != field}
+
+    assert client.post("/places", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("field", list(NEW_PLACE))
+def test_create_place_length_limits_match_the_columns(client, field):
+    limit = Place.__table__.c[field].type.length
+
+    assert client.post("/places", json=NEW_PLACE | {field: "é" * limit}).status_code == 201
+    assert client.post("/places", json=NEW_PLACE | {field: "é" * (limit + 1)}).status_code == 422
+
+
+@pytest.mark.parametrize("extra", [{"id": 1}, {"created_by": 1}, {"nmae": "typo"}])
+def test_create_place_rejects_unknown_fields(client, db, extra):
+    assert client.post("/places", json=NEW_PLACE | extra).status_code == 422
+    assert count_places(db) == 0

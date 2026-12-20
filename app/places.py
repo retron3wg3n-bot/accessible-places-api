@@ -2,11 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Response
 
 from app.db import DbSession
 from app.models import Place
-from app.schemas import PlaceOut
+from app.schemas import PlaceCreate, PlaceOut
 
 router = APIRouter(prefix="/places", tags=["places"])
 
@@ -27,4 +27,15 @@ def get_place(place_id: PlaceId, db: DbSession) -> Place:
     place = db.get(Place, place_id)
     if place is None:
         raise HTTPException(status_code=404, detail="Place not found")
+    return place
+
+
+@router.post("", response_model=PlaceOut, status_code=201)
+def create_place(body: PlaceCreate, db: DbSession, response: Response) -> Place:
+    """Add a place."""
+    # TODO: require a login and set created_by. Don't deploy before then.
+    place = Place(**body.model_dump())
+    db.add(place)
+    db.commit()
+    response.headers["Location"] = f"/places/{place.id}"
     return place
