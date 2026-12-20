@@ -10,6 +10,7 @@ entrances, braille signs and working elevators.
 | `POST /auth/register` | Create an account |
 | `POST /auth/login` | Get a token that lasts 30 minutes |
 | `POST /places` | Add a place (needs a login) |
+| `GET /places` | List places, with filters for `city` and `category`, a page at a time |
 | `GET /places/{id}` | Get one place, with the number of `yes`, `no` and `broken` reports for each feature |
 | `PATCH /places/{id}` | Change some of its details (only the user who added it) |
 | `PUT /places/{id}/reports/{feature}` | Say whether a place has a feature: `yes`, `no` or `broken` (needs a login) |
