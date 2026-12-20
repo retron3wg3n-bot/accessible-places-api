@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 # Set before the app is imported, because it won't start without a key. For tests only.
-os.environ["JWT_SECRET"] = "test-key-" + "0" * 32
+os.environ["JWT_SECRET"] = "test-key-" + "0" * 64
 
 import pytest
 from alembic import command
@@ -20,6 +20,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.main import app
+from app.models import User
+from app.security import create_access_token
 
 
 @pytest.fixture(scope="session")
@@ -61,3 +63,17 @@ def client(db):
     app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def user(db):
+    user = User(email="ann@example.com", password_hash="not-a-real-hash")
+    db.add(user)
+    db.commit()
+    return user
+
+
+@pytest.fixture
+def user_client(client, user):
+    """Like client, but logged in as user."""
+    return TestClient(app, headers={"Authorization": f"Bearer {create_access_token(user.id)}"})

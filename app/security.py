@@ -41,3 +41,18 @@ def create_access_token(user_id: int) -> str:
         "exp": now + timedelta(minutes=settings.access_token_minutes),
     }
     return jwt.encode(claims, settings.jwt_secret.get_secret_value(), algorithm="HS256")
+
+
+def read_access_token(token: str) -> int | None:
+    """The user ID in a token, or None if the token isn't valid."""
+    try:
+        claims = jwt.decode(
+            token,
+            settings.jwt_secret.get_secret_value(),
+            # Never trust the algorithm named in the token itself: it could say "none".
+            algorithms=["HS256"],
+            options={"require": ["sub", "exp"]},
+        )
+        return int(claims["sub"])
+    except (jwt.InvalidTokenError, ValueError):
+        return None
