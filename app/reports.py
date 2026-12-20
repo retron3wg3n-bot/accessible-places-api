@@ -1,8 +1,6 @@
 """Endpoints for accessibility reports."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -10,11 +8,9 @@ from app.auth import CurrentUser
 from app.db import DbSession
 from app.models import Feature, Report
 from app.places import PlaceId, find_place
-from app.schemas import ReportIn, ReportOut
+from app.schemas import FeatureCode, ReportIn, ReportOut
 
 router = APIRouter(prefix="/places/{place_id}/reports", tags=["reports"])
-
-FeatureCode = Annotated[str, Path(max_length=50, pattern=r"^[a-z0-9_]+$")]
 
 
 @router.put(
