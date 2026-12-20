@@ -1,0 +1,28 @@
+[project]
+name = "accessible-places-api"
+version = "0.1.0"
+description = "REST API for finding places and reporting their accessibility features"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168",
+    "uvicorn[standard]>=0.58",
+    "sqlalchemy>=2.1",
+    "psycopg[binary]>=3.3",
+    "pydantic-settings>=2.16",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2", "httpx2>=2.18", "ruff==0.17.8"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

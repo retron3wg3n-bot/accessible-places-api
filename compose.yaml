@@ -1,0 +1,33 @@
+# Local development only. The password here is not a secret; never use it on a server.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: places
+      POSTGRES_PASSWORD: places
+      POSTGRES_DB: places
+    ports:
+      - "127.0.0.1:5432:5432"   # this computer only
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U places -d places"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      DATABASE_URL: postgresql+psycopg://places:places@db:5432/places
+    ports:
+      - "127.0.0.1:8000:8000"   # this computer only
+    volumes:
+      - ./app:/code/app:ro      # code changes reload without rebuilding
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
