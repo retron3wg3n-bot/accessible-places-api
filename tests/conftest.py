@@ -9,10 +9,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.db import get_db
+from app.main import app
 
 
 @pytest.fixture(scope="session")
@@ -46,3 +49,11 @@ def db(test_engine):
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture
+def client(db):
+    """Calls the API, which uses the same session as the test."""
+    app.dependency_overrides[get_db] = lambda: db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
