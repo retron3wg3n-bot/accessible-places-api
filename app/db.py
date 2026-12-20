@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 
-# pool_pre_ping replaces connections that died while idle, such as after a database restart.
+# pool_pre_ping replaces connections that died while idle, such as after a database restart. The
+# timeout leaves time for a hosted database that sleeps when idle to wake up.
 engine = create_engine(
-    settings.database_url, pool_pre_ping=True, connect_args={"connect_timeout": 3}
+    settings.database_url, pool_pre_ping=True, connect_args={"connect_timeout": 10}
 )
 SessionLocal = sessionmaker(engine)
 

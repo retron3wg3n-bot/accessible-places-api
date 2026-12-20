@@ -1,11 +1,15 @@
 """Password hashing and login tokens."""
 
 import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from threading import BoundedSemaphore
 
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+from fastapi import HTTPException
 
 from app.config import settings
 
@@ -13,16 +17,35 @@ from app.config import settings
 # so that guessing passwords from a stolen database is expensive. Each hash has its own random salt.
 _hasher = PasswordHasher()
 
+# Each hash uses 64 MB of memory, so without a limit, many logins at once crash a small server.
+_hash_slots = BoundedSemaphore(2)
+HASH_WAIT_SECONDS = 5
+
+
+@contextmanager
+def _hash_slot() -> Iterator[None]:
+    """Wait for a turn to hash. Replies with a 503 if that takes too long."""
+    if not _hash_slots.acquire(timeout=HASH_WAIT_SECONDS):
+        raise HTTPException(
+            status_code=503, detail="Too busy. Try again soon.", headers={"Retry-After": "5"}
+        )
+    try:
+        yield
+    finally:
+        _hash_slots.release()
+
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slot():
+        return _hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    try:
-        return _hasher.verify(password_hash, password)
-    except VerifyMismatchError:
-        return False
+    with _hash_slot():
+        try:
+            return _hasher.verify(password_hash, password)
+        except VerifyMismatchError:
+            return False
 
 
 # Checked when an email has no account. Its password is random and thrown away, so nothing matches.

@@ -31,3 +31,16 @@ def test_health_reports_unreachable_database():
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database unavailable"}
+
+
+def test_live_does_not_use_the_database():
+    def no_db():
+        raise AssertionError("/live used the database")
+
+    app.dependency_overrides[get_db] = no_db
+    try:
+        response = TestClient(app).get("/live")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200

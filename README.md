@@ -15,6 +15,7 @@ entrances, braille signs and working elevators.
 | `PATCH /places/{id}` | Change some of its details (only the user who added it) |
 | `PUT /places/{id}/reports/{feature}` | Say whether a place has a feature: `yes`, `no` or `broken` (needs a login) |
 | `GET /health` | Check that the app can reach its database |
+| `GET /live` | Check that the app is running, without using the database |
 
 Too many attempts to log in or register get a 429, with a `Retry-After` header saying how many
 seconds to wait.
@@ -44,12 +45,30 @@ docker compose exec api python -m app.seed --samples
 
 Stop it with Ctrl+C. The database is kept between runs; `docker compose down -v` deletes it.
 
-## Behind a proxy
+## Deploy it
 
-The limits count attempts by IP address. Behind a hosting company's proxy, every request seems to
-come from the proxy, so everyone would share one limit. Set `FORWARDED_ALLOW_IPS` to the proxy's
-address, and uvicorn will use the real one. Don't set it to `*` unless the proxy replaces any
-`X-Forwarded-For` header that callers send, or they could fake their address.
+`fly.toml` has the settings for [Fly.io](https://fly.io). The database can be any PostgreSQL, such as
+[Neon](https://neon.com). Use its direct address, not the pooled one.
+
+```bash
+fly apps create accessible-places-api   # if the name is taken, pick another and edit fly.toml
+fly secrets import --stage              # paste the two lines below, then press Ctrl+D
+fly deploy --ha=false                   # one server; without this, Fly.io starts two
+```
+
+```
+DATABASE_URL=postgresql://...
+JWT_SECRET=...
+```
+
+Create a new key with `openssl rand -hex 32`. Don't reuse the one in your `.env`.
+
+Each deployment runs `release.sh` first, which updates the tables. If that fails, the old version
+keeps running.
+
+**Visitor addresses:** behind a proxy, every request seems to come from the proxy, so everyone would
+share one rate limit. `CLIENT_IP_HEADER` names the header that holds the real address. Only use one
+that the proxy always replaces, or visitors could fake it.
 
 ## Change the database
 
