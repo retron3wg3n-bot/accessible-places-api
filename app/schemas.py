@@ -2,7 +2,7 @@
 until someone chooses to add it here."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints
 
@@ -91,3 +91,23 @@ class UserOut(BaseModel):
     id: int
     email: str
     created_at: datetime
+
+
+# The database checks these too. See Report in app/models.py.
+Status = Literal["yes", "no", "broken"]
+
+
+class ReportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Status
+    note: Annotated[str, line(500)] | None = None
+
+
+class ReportOut(BaseModel):
+    """A report, without saying who sent it."""
+
+    feature: str
+    status: Status
+    note: str | None
+    updated_at: datetime

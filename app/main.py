@@ -12,12 +12,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth import router as auth_router
 from app.db import DbSession
 from app.places import router as places_router
+from app.reports import router as reports_router
 
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Accessible Places API", version="0.1.0")
 app.include_router(auth_router)
 app.include_router(places_router)
+app.include_router(reports_router)
 
 
 @app.exception_handler(RequestValidationError)
