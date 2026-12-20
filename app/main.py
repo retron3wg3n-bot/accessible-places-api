@@ -6,6 +6,7 @@ import logging
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -32,6 +33,12 @@ def validation_error(request: Request, error: RequestValidationError) -> Respons
     details = [{k: v for k, v in item.items() if k != "input"} for item in error.errors()]
     content = json.dumps({"detail": jsonable_encoder(details)})
     return Response(content, status_code=422, media_type="application/json")
+
+
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """Send people who open the bare address to the documentation, where they can try the API."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/live")

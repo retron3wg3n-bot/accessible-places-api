@@ -1,5 +1,7 @@
 # Accessible Places API
 
+**[Try it live](https://accessible-places-api.fly.dev/docs)**: read the documentation and send requests from your browser.
+
 A REST API for finding places and reporting their accessibility features, such as step-free
 entrances, braille signs and working elevators.
 
