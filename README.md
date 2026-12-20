@@ -50,8 +50,32 @@ Stop it with Ctrl+C. The database is kept between runs; `docker compose down -v`
 
 ## Deploy it
 
-`fly.toml` has the settings for [Fly.io](https://fly.io). The database can be any PostgreSQL, such as
-[Neon](https://neon.com). Use its direct address, not the pooled one.
+The database can be any PostgreSQL, such as [Neon](https://neon.com). Use its direct address, not the
+pooled one. Create a new signing key with `openssl rand -hex 32`, and don't reuse the one in your
+`.env`.
+
+Each deployment runs `release.sh` first, which updates the tables. If that fails, the old version
+keeps running.
+
+### On Railway
+
+[Railway](https://railway.com)'s free plan needs no payment card. The app sleeps when nobody uses it,
+so the first request after a quiet spell is slow. Create a service from this repository, which uses
+the `Dockerfile`, then set these in its settings:
+
+| Setting | Value |
+| --- | --- |
+| Pre-deploy command | `sh release.sh` |
+| Healthcheck path | `/live` |
+| Variables | `DATABASE_URL`, `JWT_SECRET` and `CLIENT_IP_HEADER=X-Real-IP` |
+
+There is no `railway.toml`, because Railway stops reading it on 2027-01-01. Its replacement is
+written in TypeScript, which isn't worth adding for two settings.
+
+### On Fly.io
+
+`fly.toml` has the settings. [Fly.io](https://fly.io) needs a payment card: without one, it stops the
+server every 5 minutes, and the free credit ends after 7 days.
 
 ```bash
 fly apps create accessible-places-api   # if the name is taken, pick another and edit fly.toml
@@ -64,12 +88,9 @@ DATABASE_URL=postgresql://...
 JWT_SECRET=...
 ```
 
-Create a new key with `openssl rand -hex 32`. Don't reuse the one in your `.env`.
+### Visitor addresses
 
-Each deployment runs `release.sh` first, which updates the tables. If that fails, the old version
-keeps running.
-
-**Visitor addresses:** behind a proxy, every request seems to come from the proxy, so everyone would
+Behind a proxy, every request seems to come from the proxy, so everyone would
 share one rate limit. `CLIENT_IP_HEADER` names the header that holds the real address. Only use one
 that the proxy always replaces, or visitors could fake it.
 
