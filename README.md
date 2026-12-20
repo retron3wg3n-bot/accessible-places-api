@@ -12,6 +12,7 @@ entrances, braille signs and working elevators.
 | `POST /places` | Add a place (needs a login) |
 | `GET /places/{id}` | Get one place |
 | `PATCH /places/{id}` | Change some of its details (only the user who added it) |
+| `PUT /places/{id}/reports/{feature}` | Say whether a place has a feature: `yes`, `no` or `broken` (needs a login) |
 | `GET /health` | Check that the app can reach its database |
 
 ## Run it
