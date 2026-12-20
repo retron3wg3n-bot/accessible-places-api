@@ -8,6 +8,7 @@ entrances, braille signs and working elevators.
 | Method and path | Purpose |
 | --- | --- |
 | `POST /auth/register` | Create an account |
+| `POST /auth/login` | Get a token that lasts 30 minutes |
 | `POST /places` | Add a place (no login needed yet, so not ready to deploy) |
 | `GET /places/{id}` | Get one place |
 | `PATCH /places/{id}` | Change some of its details (no login needed yet either) |
@@ -15,7 +16,13 @@ entrances, braille signs and working elevators.
 
 ## Run it
 
-You need Docker.
+You need Docker. First, create a private key for signing login tokens:
+
+```bash
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+```
+
+Git ignores `.env`. Never share it: anyone who has the key can log in as anyone. Then start the API:
 
 ```bash
 docker compose up --build

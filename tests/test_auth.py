@@ -1,8 +1,12 @@
 """Tests for accounts."""
 
+import jwt
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import func, select
 
+from app import auth
+from app.config import Settings, settings
 from app.models import User
 from app.security import hash_password, verify_password
 
@@ -77,3 +81,56 @@ def test_password_is_not_trimmed(client, db):
 def test_register_rejects_unknown_fields(client, db):
     assert register(client, is_admin=True).status_code == 422
     assert count_users(db) == 0
+
+
+def login(client, email="ann@example.com", password=PASSWORD):
+    return client.post("/auth/login", json={"email": email, "password": password})
+
+
+@pytest.mark.parametrize("email", ["ann@example.com", "ANN@Example.com"])
+def test_login_returns_a_token_for_the_user(client, email):
+    user_id = register(client).json()["id"]
+
+    response = login(client, email)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    body = response.json()
+    assert (body["token_type"], body["expires_in"]) == ("bearer", 1800)
+    claims = jwt.decode(
+        body["access_token"], settings.jwt_secret.get_secret_value(), algorithms=["HS256"]
+    )
+    # Exactly these, because anyone can read what's inside a token.
+    assert claims.keys() == {"sub", "iat", "exp"}
+    assert claims["sub"] == str(user_id)
+    assert claims["exp"] - claims["iat"] == 1800
+
+
+def test_wrong_password_and_unknown_email_look_the_same(client):
+    register(client)
+
+    wrong = login(client, password="not the password")
+    unknown = login(client, email="nobody@example.com")
+
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json() == {"detail": "Incorrect email or password"}
+    assert wrong.headers["www-authenticate"] == unknown.headers["www-authenticate"] == "Bearer"
+
+
+def test_unknown_email_still_checks_a_hash(client, monkeypatch):
+    checked = []
+    monkeypatch.setattr(auth, "verify_password", lambda *args: checked.append(args) or True)
+
+    # Even if the dummy hash somehow matched, there's no account to log in to.
+    assert login(client, email="nobody@example.com").status_code == 401
+    assert len(checked) == 1
+
+
+@pytest.mark.parametrize("key", [None, "", "too-short"])
+def test_app_needs_a_strong_signing_key(monkeypatch, key):
+    monkeypatch.delenv("JWT_SECRET")
+    if key is not None:
+        monkeypatch.setenv("JWT_SECRET", key)
+
+    with pytest.raises(ValidationError, match="jwt_secret"):
+        Settings(_env_file=None)
