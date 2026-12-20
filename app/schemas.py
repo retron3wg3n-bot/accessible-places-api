@@ -49,16 +49,32 @@ class PlaceUpdate(BaseModel):
     category: Category = None
 
 
-class PlaceOut(BaseModel):
-    # Lets FastAPI build this from a Place database object.
+class FeatureSummary(BaseModel):
+    """How many people reported each status for one feature of a place.
+
+    These are counts, not a verdict: one new "broken" can matter more than several old "yes"es.
+    """
+
+    # Lets Pydantic build this from a database row.
     model_config = ConfigDict(from_attributes=True)
 
+    code: str
+    label: str
+    yes: int
+    no: int
+    broken: int
+    last_reported_at: datetime | None
+
+
+class PlaceOut(BaseModel):
     id: int
     name: str
     address: str
     city: str
     category: str
     created_at: datetime
+    # Every feature is listed. All zeros means that nobody has reported on it yet.
+    features: list[FeatureSummary]
 
 
 class UserCreate(BaseModel):

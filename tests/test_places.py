@@ -33,6 +33,7 @@ def test_get_place(client, place):
         "address": "1 Example Street",
         "city": "Sampleville",
         "category": "library",
+        "features": [],
     }
 
 

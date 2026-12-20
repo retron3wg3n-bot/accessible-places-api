@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.auth import CurrentUser
 from app.db import DbSession
 from app.models import Feature, Report
-from app.places import PlaceId, get_place
+from app.places import PlaceId, find_place
 from app.schemas import ReportIn, ReportOut
 
 router = APIRouter(prefix="/places/{place_id}/reports", tags=["reports"])
@@ -28,7 +28,7 @@ def send_report(
     place_id: PlaceId, feature: FeatureCode, body: ReportIn, user: CurrentUser, db: DbSession
 ) -> ReportOut:
     """Say whether a place has a feature. Sending it again replaces your earlier report."""
-    get_place(place_id, db)  # Replies with a 404 if there's no such place.
+    find_place(place_id, db)  # Replies with a 404 if there's no such place.
     feature_id = db.scalar(select(Feature.id).where(Feature.code == feature))
     if feature_id is None:
         raise HTTPException(status_code=404, detail="Feature not found")
